@@ -8,7 +8,6 @@
   const usageDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" });
   const day = (value) => usageDay.format(new Date(value));
   const dateOffset = (date, days) => new Date(new Date(date).getTime() + days * 86400000);
-  const validStation = (id) => stations.some((station) => station.id === id);
   const error = (message) => { throw new Error(message); };
   const volume = (value, label) => {
     const number = Number(value);
@@ -62,34 +61,20 @@
     if (!product) error("사용할 연결 제품을 선택하세요.");
     const quantity = volume(input.quantity, "사용량");
     if (quantity === 0 || quantity > product.stock) error("사용량은 1 mL 이상이며 현재 재고 이하여야 합니다.");
-    const phone = String(input.phone || "").trim();
-    const digits = phone.replace(/[\s-]/g, "");
-    if (phone && !/^01\d{8,9}$/.test(digits)) error("예시 형식에 맞는 휴대전화 번호를 입력하거나 비워두세요.");
+    const phone = String(input.phone ?? "").trim();
+    const normalized = phone.replace(/[\s()-]/g, "");
+    if (phone && !/^\+?\d{7,15}$/.test(normalized)) error("전화번호를 확인하거나 빈칸으로 두세요.");
+
+    const contact = {
+      phoneNumber: normalized.replace(/^(01\d)(\d{3,4})(\d{4})$/, "$1-$2-$3"),
+    };
     state.usage.unshift({
       id: idAt(state.usage, timestamp), timestamp, productId: product.id, name: product.name,
-      station: product.station, quantity, phoneLast4: phone ? digits.slice(-4) : null,
+      station: product.station, quantity, ...(phone ? contact : {}),
     });
     product.stock -= quantity;
     product.updatedAt = timestamp;
     checkThreshold(state, product, timestamp);
-  }
-
-  const controllerEvents = {
-    heartbeat: { title: "정상 통신", message: "제어기 상태 점검에 응답했습니다.", severity: "info" },
-    pump_stall: { title: "펌프 구동 오류", message: "목표 시간 내 펌프 회전 신호를 확인하지 못했습니다.", severity: "error" },
-    flow_timeout: { title: "유량 감지 시간 초과", message: "리필 동작 중 유량 센서 응답이 지연됐습니다.", severity: "error" },
-    recovery: { title: "복구 완료", message: "제어기가 오류 해제를 보고했습니다.", severity: "info" },
-  };
-
-  function recordController(state, station, code, timestamp) {
-    if (!validStation(station) || !Object.hasOwn(controllerEvents, code)) error("등록된 스테이션과 제어 이벤트를 선택하세요.");
-    state.logs.unshift({ id: idAt(state.logs, timestamp), station, code, timestamp, ...controllerEvents[code] });
-  }
-
-  function deviceState(state, station) {
-    const logs = state.logs.filter((item) => item.station === station);
-    const relevant = logs.find((item) => item.code !== "heartbeat");
-    return { error: relevant?.severity === "error", lastSeen: logs[0]?.timestamp ?? null };
   }
 
   function summary(state, now, days, station = "all") {
@@ -119,7 +104,7 @@
       ["샴푸", 156200, 35000], ["컨디셔너", 128000, 30000], ["바디워시", 24400, 30000],
       ["핸드워시", 82000, 30000], ["세정제", 16000, 20000], ["", 0, 20000],
     ];
-    const state = { version: 1, products: [], usage: [], logs: [], alerts: [] };
+    const state = { version: 1, products: [], usage: [], alerts: [] };
     config.forEach(([name, stock, threshold], index) => {
       const station = stations[Math.floor(index / 3)].id;
       const slot = index % 3 + 1;
@@ -129,17 +114,15 @@
       for (const [index, product] of state.products.entries()) {
         if (!product.name || (index + offset) % 7 === 0) continue;
         const timestamp = at(offset * 1440 + 1 + index * 4);
-        state.usage.unshift({ id: idAt(state.usage, timestamp), timestamp, productId: product.id, name: product.name, station: product.station, quantity: 120 + ((offset * 31 + index * 123) % 740), phoneLast4: null });
+        const contact = offset === 0 && index === 1 ? { phoneNumber: "010-0000-0000" } : {};
+        state.usage.unshift({ id: idAt(state.usage, timestamp), timestamp, productId: product.id, name: product.name, station: product.station, quantity: 120 + ((offset * 31 + index * 123) % 740), ...contact });
       }
     }
-    recordController(state, "RS-001", "heartbeat", at(24));
-    recordController(state, "RS-002", "flow_timeout", at(12));
-    recordController(state, "RS-001", "heartbeat", at(4));
     for (const product of state.products) checkThreshold(state, product, at(5));
     return state;
   }
 
-  const model = { stations, controllerEvents, day, saveProduct, recordUsage, recordController, deviceState, summary, seed };
+  const model = { stations, day, saveProduct, recordUsage, summary, seed };
   if (typeof module !== "undefined") module.exports = model;
   else root.Fillin = model;
 })(globalThis);

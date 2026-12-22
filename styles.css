@@ -107,6 +107,14 @@ h2 { font-size: 1.05rem; letter-spacing: -.025em; }
 .bar-col > span { font-size: .72rem; color: var(--muted); }
 .bar-chart.compact { gap: 3px; }
 .table-scroll { overflow-x: auto; }
+.refill-table { max-height: 490px; overflow: auto; }
+.refill-table thead { position: sticky; top: 0; }
+.refill-table td:nth-child(2) { white-space: nowrap; }
+.refills-grid { align-items: start; }
+@media (min-width: 761px) {
+  .refill-form-panel { grid-area: 1 / 2; }
+  .refill-log-panel { grid-area: 1 / 1; }
+}
 table { width: 100%; border-collapse: collapse; text-align: left; font-size: .86rem; }
 th, td { padding: 11px 16px; border-bottom: 1px solid #e8eff0; }
 th { background: #f7faf9; color: var(--muted); font-weight: 600; white-space: nowrap; }
