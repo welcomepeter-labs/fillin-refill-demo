@@ -111,7 +111,7 @@
       state.products.push({ id: `${station}-${slot}`, station, slot, name, stock, threshold, capacity: 200000, updatedAt: at(5) });
     });
     for (let offset = 29; offset >= 0; offset--) {
-      for (const [index, product] of state.products.entries()) {
+      for (const [index, product] of [...state.products.entries()].reverse()) {
         if (!product.name || (index + offset) % 7 === 0) continue;
         const timestamp = at(offset * 1440 + 1 + index * 4);
         const contact = offset === 0 && index === 1 ? { phoneNumber: "010-0000-0000" } : {};

@@ -27,7 +27,10 @@ document.querySelectorAll("[data-icon]").forEach((element) => { element.innerHTM
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (saved?.version === 1) return saved;
+    if (saved?.version === 1) {
+      saved.usage.sort((first, second) => second.timestamp.localeCompare(first.timestamp));
+      return saved;
+    }
   } catch { /* Start with the demo fixture if storage is unavailable. */ }
   return seed();
 }
